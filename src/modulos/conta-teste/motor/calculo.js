@@ -282,7 +282,7 @@ export function consolidar_geradoras(geradoras, modalidade_padrao, data_anterior
         if (!perc) {
             return {
                 erro: `Enquadramento ${modalidade} ainda não tem percentual de compensação cadastrado. ` +
-                      `Os modelos oficiais recebidos cobrem apenas GD1 e GD2.`
+                    `Os modelos oficiais recebidos cobrem apenas GD1 e GD2.`
             };
         }
 
@@ -505,8 +505,8 @@ export function calcular_fatura(params, dbRows) {
     // qualquer distribuidora. B3 CP só é isento no ES - em SP a colega
     // confirmou que a fatura real cobra ICMS normalmente (sem isenção).
     const is_isento_icms = ((categoria === "B3_CP" || categoria === "B3CP_TB" || categoria === "B3_CP_TB") && distribuidora !== "SP") ||
-                           categoria === "B3_PPE" || categoria === "B3PPE_TB" || categoria === "B3_PPE_TB" ||
-                           params.icms_opcao === "isento" || params.icms_opcao === "0" || params.is_isento_icms === true;
+        categoria === "B3_PPE" || categoria === "B3PPE_TB" || categoria === "B3_PPE_TB" ||
+        params.icms_opcao === "isento" || params.icms_opcao === "0" || params.is_isento_icms === true;
     const is_ppf = categoria === "B3_PPF" || categoria === "B3PPF_TB" || categoria === "B3_PPF_TB";
     const is_ppe = categoria === "B3_PPE" || categoria === "B3PPE_TB" || categoria === "B3_PPE_TB";
     // B4A é iluminação pública faturada à Prefeitura - em SP a colega
@@ -660,7 +660,7 @@ export function calcular_fatura(params, dbRows) {
         if (Math.abs(soma_dias - dias_totais) > 0.0001) {
             return {
                 erro: `Os dias das bandeiras (${soma_dias}) não somam os ${dias_totais} dias do período de leitura. ` +
-                      `Confira os dias de cada bandeira na fatura e as datas de leitura.`
+                    `Confira os dias de cada bandeira na fatura e as datas de leitura.`
             };
         }
     }
