@@ -51,10 +51,19 @@ export type ResultadoReforma =
       aliquota_icms: number;
       valor_icms: number;
     }[];
+    /** Juros, multas e demais itens que passam a pagar CBS e IBS. */
+    itens: {
+      nome: string;
+      valor_base: number;
+      valor_total: number;
+      valor_ibs_municipal: number;
+      valor_ibs_estadual: number;
+      valor_cbs: number;
+    }[];
     ajustes: { nome: string; valor: number }[];
     resumo: {
       total_energia: number;
-      total_cbs_ibs: number;
+      total_itens: number;
       total_base_icms: number;
       valor_fio_b: number | null;
       valor_escassez: number;
@@ -69,7 +78,7 @@ export type ResultadoReforma =
       total_fatura: number;
       total_icms_sem_cbs_ibs: number;
     };
-    aliquotas: { cbs: number; ibs_estadual: number; ibs_municipal: number; icms: number };
+    aliquotas: { cbs: number; ibs_estadual: number; ibs_municipal: number; icms: number; icms_exibida: number };
     observacoes: string[];
   };
 

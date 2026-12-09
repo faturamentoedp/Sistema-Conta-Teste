@@ -3,9 +3,9 @@
  *  REFORMA TRIBUTÁRIA (CBS/IBS) - SIMULAÇÃO PRELIMINAR, Grupo B
  * ============================================================================
  *
- *  Fonte: aba "Modelo Reforma" das planilhas "EDP ES_Modelo_NFe_B1C.xlsm" e
- *  "EDP SP_Modelo_NFe_B1C.xlsm", recebidas em 25/11/2026. As regras ainda NÃO
- *  foram validadas pela área - ver docs/conta-teste/reforma-tributaria.md.
+ *  Fonte: aba "Modelo Reforma" da planilha "EDP ES_Modelo_NFe_B1C.xlsm"
+ *  (versão de 09/12/2026) e, para o SP, do modelo de 25/11/2026. As regras
+ *  ainda NÃO foram validadas pela área - ver docs/conta-teste/reforma-tributaria.md.
  *
  *  Vale para faturas com LEITURA ATUAL A PARTIR DE 01/01/2027 (reforma_vigente).
  *  Antes disso a tela segue com o cálculo e o layout de sempre. As colunas
@@ -23,19 +23,45 @@
  *      total     = líquido + CBS/IBS + ICMS, cada parcela com 2 casas
  *  PIS e COFINS não entram. A CIP fica fora da base.
  *
- *  Nas planilhas, as linhas de bandeira vermelha e Escassez ainda têm a fórmula
- *  antiga (imposto por dentro). Aqui TODAS as bandeiras seguem a regra acima.
+ *  ITENS TRIBUTÁVEIS (linhas em roxo da planilha): Juros, Multas, Parcelamento
+ *  Acordo, Valores Extras e Atualização Monetária IPCA passam a pagar CBS e IBS
+ *  (valor x alíquota), sem ICMS. Cada um tem a sua caixa na tela.
+ *
+ *  Diferenças deliberadas em relação à planilha (todas a confirmar com a área):
+ *   - o "Valor Total" das linhas de consumo inclui o IBS; na planilha a fórmula
+ *     do preço unitário (coluna E) só soma CBS e ICMS, embora a base do ICMS
+ *     (coluna J) inclua o IBS;
+ *   - bandeiras vermelhas e Escassez seguem a mesma regra do consumo (na planilha
+ *     ainda têm a fórmula antiga, com imposto por dentro);
+ *   - o quadro de tributos soma a base dos itens tributáveis (na planilha ele só
+ *     considera a energia, mas as colunas de CBS/IBS já incluem os itens).
  * ============================================================================
  */
 
 import { calcular_fatura, resolver_fio_b_tusd } from './calculo.js';
 
 /**
- * Alíquotas de 2027. CBS 11,30%, a mesma da planilha da área (mantida por
- * definição do projeto em 26/11/2026). IBS de 2027 e 2028: 0,05% estadual e
- * 0,05% municipal (LC 214/2025, art. 344).
+ * Alíquotas de 2027. CBS 11,20% (planilha da área de 09/12/2026). IBS de 2027
+ * e 2028: 0,05% estadual e 0,05% municipal (LC 214/2025, art. 344).
  */
-export const REFORMA_ALIQUOTAS = { cbs: 0.113, ibs_estadual: 0.0005, ibs_municipal: 0.0005 };
+export const REFORMA_ALIQUOTAS = { cbs: 0.112, ibs_estadual: 0.0005, ibs_municipal: 0.0005 };
+
+/** Itens que passam a pagar CBS e IBS (os marcados em roxo na planilha da área). */
+export const ITENS_TRIBUTAVEIS = [
+    { chave: 'juros', nome: 'Juros' },
+    { chave: 'multas', nome: 'Multas' },
+    { chave: 'parcelamento_acordo', nome: 'Parcelamento Acordo (Com correc. Taxa de acordo)' },
+    { chave: 'valores_extras', nome: 'Valores Extras (Taxados)' },
+    { chave: 'atualizacao_ipca', nome: 'Atualização Monet. IPCA' }
+];
+
+/**
+ * true: CBS e IBS são SOMADOS ao valor informado do item (como nas linhas de
+ * consumo, "por fora"). false: o valor informado já é o total da linha, como a
+ * planilha deixa na coluna "Valor Total" - os tributos só aparecem nas colunas.
+ * Ponto em aberto com a área.
+ */
+export const ITENS_TRIBUTAVEIS_SOMAM_TRIBUTOS = true;
 
 const INICIO_REFORMA = new Date('2027-01-01T00:00:00Z');
 
@@ -44,26 +70,34 @@ export function reforma_vigente(data_leitura_atual) {
     return new Date(data_leitura_atual) >= INICIO_REFORMA;
 }
 
-/** Categorias sem regra especial pendente. Só o B1 tem modelo da área. */
-const CATEGORIAS_SIMULAVEIS = ['B1C', 'B1C_TB', 'B3', 'B3_TB', 'B4A', 'B4B'];
+/**
+ * Tarifas com regra definida para a reforma. Só o B1 residencial tem modelo da
+ * área; Rural, Irrigante, Tarifa Branca e as demais usam a mesma regra, sem
+ * modelo de referência. Ficam de fora as que dependem de retenção na fonte ou
+ * de cashback (Poder Público e Baixa Renda).
+ */
+const CATEGORIAS_SIMULAVEIS = [
+    'B1C', 'B1C_TB', 'B1CDE',
+    'B2RURAL', 'B2RURAL_TB', 'B2RUIRRG', 'B2RUIRRG_TB',
+    'B3', 'B3_TB', 'B3_CP', 'B3_CP_TB',
+    'B4A', 'B4B'
+];
 
 const r2 = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
 
 /** Situações em que falta regra: melhor não dar número do que dar um errado. */
 function motivos_sem_simulacao(categoria, atual) {
     const motivos = [];
-    if (categoria.startsWith('B1BR') || categoria === 'B1CDE') {
-        motivos.push('Baixa Renda e Desconto Social: falta definir o tratamento de CBS/IBS e de eventual devolução (cashback) na fatura.');
-    } else if (categoria.startsWith('B2')) {
-        motivos.push('Rural e Irrigante: falta definir o tratamento de CBS/IBS.');
+    if (categoria.startsWith('B1BR')) {
+        motivos.push('Baixa Renda: falta definir a devolução (cashback). A planilha da área anota "CBS zerado, cobra IBS e o ICMS compõe a base - confirmar".');
     } else if (!CATEGORIAS_SIMULAVEIS.includes(categoria)) {
-        motivos.push('Poder Público e Consumo Próprio: falta definir isenções e retenções na reforma.');
+        motivos.push('Poder Público: falta definir as retenções na fonte e as isenções na reforma.');
     }
     if (atual.resumo.total_retencoes) {
         motivos.push('Fatura com retenção na fonte: falta definir as retenções na reforma.');
     }
     if (atual.detalhes.some((l) => l.is_injetada)) {
-        motivos.push('Geração Distribuída: falta definir como a energia injetada é tributada.');
+        motivos.push('Geração Distribuída: falta definir como a energia injetada é tributada (a regra de MMGD da área ainda não tem o de/para de CBS e IBS).');
     }
     if (atual.detalhes.some((l) => l.is_sudene)) {
         motivos.push('Redutor SUDENE: falta definir se ele reduz a base de CBS/IBS. Desligue o redutor para simular sem ele.');
@@ -72,12 +106,13 @@ function motivos_sem_simulacao(categoria, atual) {
 }
 
 /**
- * @param {object} params    mesmos parâmetros de calcular_fatura
+ * @param {object} params    mesmos parâmetros de calcular_fatura, mais
+ *                           itens_tributaveis: [{ chave, nome, valor }]
  * @param {Array}  dbRows    tarifas já normalizadas
  * @param {object} atual     resultado de calcular_fatura (calculado aqui se omitido)
- * @param {object} aliquotas { cbs, ibs }
+ * @param {object} aliquotas { cbs, ibs_estadual, ibs_municipal }
  * @returns {object} { indisponivel: string[] } ou
- *          { linhas, ajustes, resumo, aliquotas, observacoes }
+ *          { linhas, itens, ajustes, resumo, aliquotas, observacoes }
  */
 export function calcular_reforma(params, dbRows, atual = calcular_fatura(params, dbRows), aliquotas = REFORMA_ALIQUOTAS) {
     if (atual.erro) return { indisponivel: [atual.erro] };
@@ -89,11 +124,13 @@ export function calcular_reforma(params, dbRows, atual = calcular_fatura(params,
     const { cbs, ibs_estadual, ibs_municipal } = aliquotas;
     const ibs = ibs_estadual + ibs_municipal;
     const icms = atual.parametros_usados.aliquota_icms_aplicada;
+    // Rural/Irrigante com 4% de carga efetiva: a fatura mostra 12% sobre 1/3 da base.
+    const reduzido = icms === 0.04;
+    const icms_exibida = reduzido ? 0.12 : icms;
+    const fator_base = reduzido ? 1 / 3 : 1;
 
     let base_liquida = 0;
     let icms_sem_arredondar = 0;
-    // Totais das colunas: a planilha soma os valores sem arredondar.
-    let cbs_ibs_sem_arredondar = 0;
     let base_icms_sem_arredondar = 0;
 
     const linhas = atual.detalhes
@@ -107,8 +144,7 @@ export function calcular_reforma(params, dbRows, atual = calcular_fatura(params,
 
             base_liquida += r2(liquido);
             icms_sem_arredondar += valor_icms;
-            cbs_ibs_sem_arredondar += cbs_ibs;
-            if (icms > 0) base_icms_sem_arredondar += base_icms;
+            if (icms > 0) base_icms_sem_arredondar += base_icms * fator_base;
 
             return {
                 nome: l.nome,
@@ -120,33 +156,59 @@ export function calcular_reforma(params, dbRows, atual = calcular_fatura(params,
                 valor_ibs_municipal: r2(liquido * ibs_municipal),
                 valor_ibs_estadual: r2(liquido * ibs_estadual),
                 valor_cbs: r2(liquido * cbs),
-                base_icms: icms > 0 ? r2(base_icms) : 0,
-                aliquota_icms: r2(icms * 100),
+                base_icms: icms > 0 ? r2(base_icms * fator_base) : 0,
+                aliquota_icms: r2(icms_exibida * 100),
                 valor_icms: r2(valor_icms)
             };
         });
 
     base_liquida = r2(base_liquida);
     const total_energia = r2(linhas.reduce((acc, l) => acc + l.valor_total, 0));
-    const valor_cbs = r2(base_liquida * cbs);
-    const valor_ibs = r2(base_liquida * ibs);
-    const valor_ibs_estadual = r2(base_liquida * ibs_estadual);
-    const valor_ibs_municipal = r2(base_liquida * ibs_municipal);
+
+    // Itens tributáveis (juros, multas...): CBS e IBS sobre o valor, sem ICMS.
+    const itens = (Array.isArray(params.itens_tributaveis) ? params.itens_tributaveis : [])
+        .map((i) => ({
+            nome: i.nome || ITENS_TRIBUTAVEIS.find((t) => t.chave === i.chave)?.nome || 'Item tributável',
+            valor: parseFloat(i.valor) || 0
+        }))
+        .filter((i) => i.valor !== 0)
+        .map((i) => {
+            const valor_base = r2(i.valor);
+            const tributos = r2(i.valor * (cbs + ibs));
+            return {
+                nome: i.nome,
+                valor_base,
+                valor_total: ITENS_TRIBUTAVEIS_SOMAM_TRIBUTOS ? r2(valor_base + tributos) : valor_base,
+                valor_ibs_municipal: r2(i.valor * ibs_municipal),
+                valor_ibs_estadual: r2(i.valor * ibs_estadual),
+                valor_cbs: r2(i.valor * cbs)
+            };
+        });
+    const base_itens = r2(itens.reduce((acc, i) => acc + i.valor_base, 0));
+    const total_itens = r2(itens.reduce((acc, i) => acc + i.valor_total, 0));
+
+    // Quadro de tributos: base = energia + itens tributáveis (bate com as colunas).
+    const base_cbs_ibs = r2(base_liquida + base_itens);
+    const valor_cbs = r2(base_cbs_ibs * cbs);
+    const valor_ibs = r2(base_cbs_ibs * ibs);
+    const valor_ibs_estadual = r2(base_cbs_ibs * ibs_estadual);
+    const valor_ibs_municipal = r2(base_cbs_ibs * ibs_municipal);
+
     const cip = atual.resumo.valor_cip;
-    // Mesmas linhas sem kWh que o motor atual soma (Juros, Multas, Taxas etc.).
+    // Linhas sem kWh que NÃO são tributáveis (bônus, créditos, serviços etc.).
     const ajustes = (Array.isArray(params.ajustes) ? params.ajustes : [])
         .map((a) => ({ nome: a.nome || 'Ajuste', valor: parseFloat(a.valor) || 0 }))
         .filter((a) => a.valor !== 0);
     const valor_ajuste_avulso = parseFloat(params.valor_ajuste) || 0;
     if (valor_ajuste_avulso !== 0) ajustes.push({ nome: 'Ajustes / Outros Valores', valor: valor_ajuste_avulso });
     const outros = r2(ajustes.reduce((acc, a) => acc + a.valor, 0));
-    const total_fatura = r2(total_energia + cip + outros);
+    const total_fatura = r2(total_energia + total_itens + cip + outros);
 
     // A outra leitura possível do ICMS (CBS/IBS fora da base), que é a do quadro
     // "Fatura B1" do modelo do ES. Serve para a área decidir vendo o valor.
     // Como no quadro da planilha, só o total é arredondado.
     const total_icms_sem_cbs_ibs = r2(
-        base_liquida * (1 + cbs + ibs) + (base_liquida / (1 - icms)) * icms + cip + outros
+        base_liquida * (1 + cbs + ibs) + (base_liquida / (1 - icms)) * icms + total_itens + cip + outros
     );
 
     const data_anterior = new Date(params.data_leitura_anterior);
@@ -163,8 +225,13 @@ export function calcular_reforma(params, dbRows, atual = calcular_fatura(params,
     if (categoria !== 'B1C') {
         observacoes.push('O modelo da área cobre apenas o B1 residencial. Para esta tarifa, a mesma regra foi aplicada sem modelo de referência.');
     }
+    if (itens.length > 0) {
+        observacoes.push(ITENS_TRIBUTAVEIS_SOMAM_TRIBUTOS
+            ? 'Itens tributáveis (juros, multas etc.): CBS e IBS foram somados ao valor informado, sem ICMS. Na planilha o valor digitado fica como total da linha: a confirmar com a área.'
+            : 'Itens tributáveis (juros, multas etc.): o valor informado é o total da linha; CBS e IBS aparecem só nas colunas.');
+    }
     if (outros !== 0) {
-        observacoes.push('Os ajustes foram somados sem CBS, IBS ou ICMS: a lista de itens tributáveis ainda não foi definida.');
+        observacoes.push('Os ajustes (itens não tributáveis) foram somados sem CBS, IBS ou ICMS.');
     }
     if (data_atual < INICIO_REFORMA) {
         observacoes.push('A leitura atual é anterior a 2027: a simulação é hipotética.');
@@ -176,14 +243,15 @@ export function calcular_reforma(params, dbRows, atual = calcular_fatura(params,
 
     return {
         linhas,
+        itens,
         ajustes,
         resumo: {
             total_energia,
-            total_cbs_ibs: r2(cbs_ibs_sem_arredondar),
+            total_itens,
             total_base_icms: r2(base_icms_sem_arredondar),
             valor_fio_b,
             valor_escassez: atual.resumo.valor_escassez || 0,
-            base_cbs_ibs: base_liquida,
+            base_cbs_ibs,
             valor_cbs,
             valor_ibs,
             valor_ibs_estadual,
@@ -194,7 +262,7 @@ export function calcular_reforma(params, dbRows, atual = calcular_fatura(params,
             total_fatura,
             total_icms_sem_cbs_ibs
         },
-        aliquotas: { cbs, ibs_estadual, ibs_municipal, icms },
+        aliquotas: { cbs, ibs_estadual, ibs_municipal, icms, icms_exibida },
         observacoes
     };
 }

@@ -24,13 +24,14 @@ export default function FaturaReforma({ reforma, categoria, instalacao, aoExport
     );
   }
 
-  const { resumo, linhas, ajustes, aliquotas, observacoes } = reforma;
+  const { resumo, linhas, itens, ajustes, aliquotas, observacoes } = reforma;
 
   const cartoes = [
     { rotulo: 'Total energia', valor: resumo.total_energia, borda: 'border-blue-600' },
     { rotulo: 'CBS', valor: resumo.valor_cbs, borda: 'border-orange-500' },
     { rotulo: 'IBS', valor: resumo.valor_ibs_municipal + resumo.valor_ibs_estadual, borda: 'border-rose-500' },
     { rotulo: 'ICMS', valor: resumo.total_icms, borda: 'border-yellow-500' },
+    ...(itens.length > 0 ? [{ rotulo: 'Itens tributáveis', valor: resumo.total_itens, borda: 'border-purple-500' }] : []),
     ...(resumo.valor_fio_b !== null ? [{ rotulo: 'Fio B (informativo)', valor: resumo.valor_fio_b, borda: 'border-purple-500' }] : []),
     ...(resumo.valor_escassez ? [{ rotulo: 'Escassez Hídrica (informativo)', valor: resumo.valor_escassez, borda: 'border-cyan-600' }] : []),
   ];
@@ -120,6 +121,19 @@ export default function FaturaReforma({ reforma, categoria, instalacao, aoExport
                   <td className="p-2 text-right font-mono">{formatBRL(l.base_icms)}</td>
                   <td className="p-2 text-right font-mono">{formatBRL(l.valor_icms)}</td>
                   <td className="p-2 text-right font-mono">{formatNum(l.tarifa_base, 8)}</td>
+                </tr>
+              ))}
+              {itens.map((it, i) => (
+                <tr key={`item-${i}`} className="border-b border-slate-200 bg-purple-50/50">
+                  <td className="p-2 font-semibold text-purple-900">{it.nome}</td>
+                  <td colSpan={3}></td>
+                  <td className="p-2 text-right font-bold font-mono">{formatBRL(it.valor_total)}</td>
+                  <td className="p-2 text-right font-mono">{formatBRL(it.valor_ibs_municipal)}</td>
+                  <td className="p-2 text-right font-mono">{formatBRL(it.valor_ibs_estadual)}</td>
+                  <td className="p-2 text-right font-mono">{formatBRL(it.valor_cbs)}</td>
+                  <td></td>
+                  <td className="p-2 text-right font-mono">{formatBRL(0)}</td>
+                  <td></td>
                 </tr>
               ))}
               {ajustes.map((a, i) => linhaSemKwh(`ajuste-${i}`, a.nome, a.valor))}

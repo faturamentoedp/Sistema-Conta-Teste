@@ -511,7 +511,9 @@ Este projeto usa uma versão do Next.js com mudanças em relação a versões an
 
 **Colunas do layout de 2027:** Descrição, Unidade, Quantidade, Preço Unit (R$) com tributos, Valor Total R$, **IBS Municipal, IBS Estadual, CBS**, Base Calc ICMS, ICMS e Tarifa Unit. O quadro de tributos traz ICMS, CBS e os dois IBS, com base, alíquota e valor.
 
-**Alíquotas:** CBS 11,30%; IBS 0,05% municipal e 0,05% estadual (LC 214/2025, art. 344, para 2027 e 2028).
+**Alíquotas:** CBS 11,20% (planilha da área de 09/12/2026); IBS 0,05% municipal e 0,05% estadual (LC 214/2025, art. 344, para 2027 e 2028).
+
+**Itens tributáveis (caixas roxas):** com leitura em 2027, a tela mostra uma caixa para cada item que passa a pagar CBS e IBS, os mesmos cinco em roxo na planilha: **Juros, Multas, Parcelamento Acordo (Com correc. Taxa de acordo), Valores Extras (Taxados) e Atualização Monet. IPCA**. Cada um sai como uma linha da fatura, com IBS Municipal, IBS Estadual e CBS, **sem ICMS**. O campo "Ajustes / Outros Valores" fica para o que **não** é tributável (bônus, créditos, serviços). Se os itens somam os tributos ao valor ou já o incluem é ponto em aberto: `ITENS_TRIBUTAVEIS_SOMAM_TRIBUTOS`, em `motor/reforma.js` (hoje `true`, soma).
 
 O layout veio de faturas de exemplo em que os valores de IBS e CBS eram de preenchimento. O cálculo vem da aba "Modelo Reforma" das planilhas. Como as colunas são arredondadas separadamente, a soma pode diferir em 1 centavo do total.
 
@@ -526,23 +528,29 @@ base ICMS = (líquido + CBS + IBS) ÷ (1 − ICMS)
 total     = líquido + CBS/IBS + ICMS
 ```
 
-PIS e COFINS não entram. A CIP e os ajustes são somados sem CBS, IBS ou ICMS (a lista de itens tributáveis ainda não foi definida).
+PIS e COFINS não entram. A CIP e os ajustes são somados sem CBS, IBS ou ICMS. Os itens tributáveis (10.1) pagam CBS e IBS (valor x alíquota), sem ICMS.
+
+No Rural e no Irrigante com ICMS de carga efetiva de 4%, o ICMS aparece como 12% sobre 1/3 da base, como na fatura de hoje.
 
 ### 10.3 O que já simula
 
 | Simula | Ainda não simula (mostra o motivo na tela) |
 |---|---|
-| B1 convencional e Branca (o modelo da área cobre o B1 convencional) | Baixa Renda e Desconto Social |
-| B3 convencional e Branca, B4a e B4b, **sem modelo de referência** | Rural e Irrigante |
-| Consumo e bandeiras | Poder Público, Consumo Próprio e faturas com retenção |
-| | Geração Distribuída com injeção e redutor SUDENE |
+| B1 convencional (o modelo da área cobre só este) | Baixa Renda (falta o cashback) |
+| B1 Tarifa Branca, Desconto Social (B1CDE), B3, B3 Consumo Próprio, B4a e B4b | Poder Público e faturas com retenção na fonte |
+| **Rural e Irrigante** (incluindo Tarifa Branca), com ICMS reduzido | Geração Distribuída com injeção |
+| Consumo, bandeiras, itens tributáveis e CIP | Redutor SUDENE |
 | | Grupo A (média e alta tensão): o sistema ainda não tem |
+
+Tarifas além do B1 usam a mesma regra, **sem modelo de referência**; a tela avisa.
 
 ### 10.4 Onde mexer
 
 | O que mudar | Onde |
 |---|---|
 | Alíquotas de CBS e IBS | `motor/reforma.js`: `REFORMA_ALIQUOTAS` |
+| Lista dos itens tributáveis (caixas roxas) | `motor/reforma.js`: `ITENS_TRIBUTAVEIS` |
+| Itens somam ou não o tributo ao valor | `motor/reforma.js`: `ITENS_TRIBUTAVEIS_SOMAM_TRIBUTOS` |
 | A data em que o layout passa a valer | `motor/reforma.js`: `INICIO_REFORMA` |
 | Liberar uma tarifa | `motor/reforma.js`: `CATEGORIAS_SIMULAVEIS` e `motivos_sem_simulacao` |
 | Fórmula ou base dos impostos | `motor/reforma.js`: função `calcular_reforma` |
@@ -556,17 +564,20 @@ Depois de mudar:
 npm run verificar-reforma
 ```
 
-Ele reproduz os dois exemplos das planilhas da área (ES R$ 178,53 e SP R$ 243,13). Se a área mudar uma regra, atualize os valores esperados com base no modelo novo.
+Ele reproduz o exemplo da planilha do ES de 09/12/2026 (CBS 13,77, ICMS 28,03, base do ICMS 164,87 e, com os cinco itens, CBS 26,84 e IBS 0,12 + 0,12) e cruza as demais tarifas com as fórmulas da planilha. A planilha de SP ainda está com a CBS antiga. Se a área mudar uma regra, atualize os valores esperados com base no modelo novo.
 
 ### 10.5 Perguntas em aberto para a área
 
-1. O simulador usa CBS de **11,30%**, como a planilha. Há fontes que indicam redução de 0,1 ponto em 2027: a área confirma os 11,30%?
+1. A CBS de 2027 é **11,20%**, como na planilha de 09/12/2026? (O simulador usa esse valor.)
 2. CBS e IBS entram na base do ICMS no ES e em SP? No modelo do ES, a tabela e o quadro "Fatura B1" estão diferentes.
-3. Quais itens são tributáveis: CIP, juros, multas, parcelas, serviços de terceiros, descontos, créditos e geração distribuída?
-4. Como ficam Baixa Renda, Desconto Social, Rural e Irrigante? Há devolução de CBS/IBS na fatura?
+3. Os cinco itens em roxo são todos os tributáveis? Em juros, multas etc., o valor digitado já inclui CBS e IBS ou eles são somados? E existe ICMS sobre eles? (A planilha deixa o valor como total e não calcula ICMS.) CIP, serviços de terceiros, descontos e créditos continuam fora?
+4. Rural, Irrigante, Tarifa Branca e Desconto Social usam a mesma regra do B1 residencial? E a Baixa Renda: a planilha anota "cashback: CBS zerado, cobra IBS, ICMS compõe a base - confirmar".
 5. Na fatura com leituras em 2026 e 2027, vale a data da leitura atual ou o cálculo é proporcional aos dias?
 6. As fórmulas das bandeiras vermelhas e da Escassez podem ser corrigidas nos modelos? (Elas ainda usam a fórmula antiga. No modelo de SP, a base do ICMS das vermelhas está fixada em zero.)
 7. Haverá modelo com CBS e IBS para o Grupo A?
+8. Na planilha, o preço unitário e o valor total das linhas de consumo não somam o IBS, mas a base do ICMS soma. O simulador inclui o IBS no total (R$ 0,12 a mais no exemplo do ES). Qual vale?
+9. Há um modelo atualizado de SP, de Irrigante e de Tarifa Branca? Só o B1 do ES tem a versão de 09/12/2026.
+10. A regra de MMGD recebida ainda tem a coluna "De/para CBS/IBS" vazia. Quando virá?
 
 **Quando for validado,** falta decidir como o cálculo de 2027 passa a ser o principal: tela de resultado, CSV, informativos e fim do aviso de PIS/COFINS.
 

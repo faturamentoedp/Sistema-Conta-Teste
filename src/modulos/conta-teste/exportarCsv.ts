@@ -91,7 +91,7 @@ function baixarArquivo(csv: string, nome: string) {
 export function linhasDeTributosReforma({ resumo, aliquotas }: ReformaCalculada) {
   const pct = (v: number) => `${(v * 100).toFixed(2).replace('.', ',')}%`;
   return [
-    { nome: 'ICMS', base: resumo.total_base_icms, aliquota: pct(aliquotas.icms), valor: resumo.total_icms },
+    { nome: 'ICMS', base: resumo.total_base_icms, aliquota: pct(aliquotas.icms_exibida), valor: resumo.total_icms },
     { nome: 'CBS', base: resumo.base_cbs_ibs, aliquota: pct(aliquotas.cbs), valor: resumo.valor_cbs },
     { nome: 'IBS Municipal', base: resumo.base_cbs_ibs, aliquota: pct(aliquotas.ibs_municipal), valor: resumo.valor_ibs_municipal },
     { nome: 'IBS Estadual', base: resumo.base_cbs_ibs, aliquota: pct(aliquotas.ibs_estadual), valor: resumo.valor_ibs_estadual },
@@ -100,7 +100,7 @@ export function linhasDeTributosReforma({ resumo, aliquotas }: ReformaCalculada)
 
 /** CSV da fatura de 2027, nas colunas do novo layout. */
 export function exportarCSVReforma({ reforma, form, descontoBT }: { reforma: ReformaCalculada; form: FormularioContaTeste; descontoBT: boolean }) {
-  const { resumo, linhas, ajustes, observacoes } = reforma;
+  const { resumo, linhas, itens, ajustes, observacoes } = reforma;
   let csv = "\uFEFF"; // UTF-8 BOM
 
   csv += "=== REFORMA 2027 - SIMULAÇÃO PRELIMINAR ===\n";
@@ -115,6 +115,9 @@ export function exportarCSVReforma({ reforma, form, descontoBT }: { reforma: Ref
   csv += "Descrição;Unidade;Quantidade;Preço Unit (R$) com tributos;Valor Total R$;IBS Municipal;IBS Estadual;CBS;Base Calc ICMS (R$);ICMS (R$);Tarifa Unit. (R$)\n";
   linhas.forEach((l) => {
     csv += `"${l.nome}";"kWh";"${formatNum(l.quantidade, 4)}";"${formatNum(l.preco_unit, 8)}";"${formatBRL(l.valor_total)}";"${formatBRL(l.valor_ibs_municipal)}";"${formatBRL(l.valor_ibs_estadual)}";"${formatBRL(l.valor_cbs)}";"${formatBRL(l.base_icms)}";"${formatBRL(l.valor_icms)}";"${formatNum(l.tarifa_base, 8)}"\n`;
+  });
+  itens.forEach((i) => {
+    csv += `"${i.nome}";"";"";"";"${formatBRL(i.valor_total)}";"${formatBRL(i.valor_ibs_municipal)}";"${formatBRL(i.valor_ibs_estadual)}";"${formatBRL(i.valor_cbs)}";"";"";""\n`;
   });
   const semKwh = [...ajustes, ...(resumo.valor_cip > 0 ? [{ nome: 'Contribuição de Ilum. Pública - Lei Municipal', valor: resumo.valor_cip }] : [])];
   semKwh.forEach((a) => {

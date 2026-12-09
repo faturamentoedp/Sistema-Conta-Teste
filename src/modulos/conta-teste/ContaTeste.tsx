@@ -6,7 +6,7 @@ import TituloSecao from '@/plataforma/componentes/TituloSecao';
 import ResultadoFatura from './ResultadoFatura';
 import FaturaReforma from './FaturaReforma';
 import { REFORMA_DISPONIVEL } from './reformaDisponivel';
-import { reforma_vigente } from './motor/reforma.js';
+import { ITENS_TRIBUTAVEIS, reforma_vigente } from './motor/reforma.js';
 import { exportarCSV, exportarCSVReforma } from './exportarCsv';
 import {
   aplicarPerdaBT,
@@ -59,6 +59,8 @@ export default function ContaTeste() {
   // comportamento de sempre, CIP 100% manual - nada muda pra quem não usa.
   const [municipioCip, setMunicipioCip] = useState('');
   const [ajustes, setAjustes] = useState<{ nome: string, valor: string }[]>([{ nome: '', valor: '' }]);
+  // Itens que passam a ser tributáveis em 2027 (juros, multas...), um valor por caixa.
+  const [itensTributaveis, setItensTributaveis] = useState<Record<string, string>>({});
 
   // Geração Distribuída: a unidade pode ser geradora ou receptora, e uma
   // receptora pode receber rateio de várias geradoras, cada uma com o seu
@@ -102,7 +104,7 @@ export default function ContaTeste() {
     }
     setResultado(null);
     setError(null);
-  }, [form, ajustes, gdAtivo, gdPapel, geradoras, descontoBT, sudeneAtivo]);
+  }, [form, ajustes, itensTributaveis, gdAtivo, gdPapel, geradoras, descontoBT, sudeneAtivo]);
 
   // CIP automática por município (só ES). Município em branco = nada muda,
   // continua 100% manual. Escolhido um município, recalcula sempre que
@@ -197,6 +199,12 @@ export default function ContaTeste() {
         // Só vai quando algum dia foi digitado; sem isso o motor usa a ordem das datas.
         bandeiras_dias: usaDiasDaFatura ? diasDaFatura : undefined,
         sudene: sudeneAtivo,
+        // Caixas roxas: só vão quando a fatura é de 2027.
+        itens_tributaveis: leituraEm2027
+          ? ITENS_TRIBUTAVEIS
+            .map((i) => ({ chave: i.chave, nome: i.nome, valor: parseFloat(String(itensTributaveis[i.chave] ?? '').replace(',', '.')) || 0 }))
+            .filter((i) => i.valor !== 0)
+          : undefined,
         gd_ativo: gdAtivo,
         gd_papel: gdPapel,
         geradoras: gdAtivo && gdPapel === 'receptor'
@@ -671,8 +679,31 @@ export default function ContaTeste() {
                 <option value="4">4% (Reduzido Rural ES)</option>
               </select>
             </div>
+            {leituraEm2027 && (
+              <div className="col-span-2 border border-purple-300 bg-purple-50 rounded p-3 space-y-2" data-testid="itens-tributaveis">
+                <p className="text-xs font-bold text-purple-900 uppercase tracking-wide">Itens tributáveis em 2027 (CBS e IBS)</p>
+                <p className="text-[11px] text-purple-900">Informe o valor de cada item da fatura. Cada um passa a pagar CBS e IBS.</p>
+                {ITENS_TRIBUTAVEIS.map((item) => (
+                  <div key={item.chave}>
+                    <label htmlFor={`item-${item.chave}`} className="block text-xs font-semibold text-purple-900 mb-1">{item.nome} (R$)</label>
+                    <input
+                      id={`item-${item.chave}`}
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="0,00"
+                      value={itensTributaveis[item.chave] ?? ''}
+                      onChange={(e) => setItensTributaveis((prev) => ({ ...prev, [item.chave]: e.target.value }))}
+                      className="w-full"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="col-span-2">
               <label className="block text-xs font-semibold text-black mb-1">Ajustes / Outros Valores (R$)</label>
+              {leituraEm2027 && (
+                <p className="text-[11px] text-slate-500 mb-1">Itens sem tributação (bônus, créditos, serviços). Juros, multas e demais itens tributáveis vão nas caixas roxas.</p>
+              )}
               {ajustes.map((aj, idx) => (
                 <div key={idx} className="flex gap-2 mb-2">
                   <input type="text" placeholder="Nome (ex: Multa, Devolução)" value={aj.nome || ""} onChange={(e) => {
