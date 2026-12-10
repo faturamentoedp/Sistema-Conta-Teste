@@ -1,4 +1,4 @@
-import { formatBRL, formatNum } from './formatadores';
+import { formatBRL, formatNum, formatTributo } from './formatadores';
 import { linhasDeTributosReforma } from './exportarCsv';
 import type { ResultadoReforma } from './tipos';
 
@@ -59,7 +59,7 @@ export default function FaturaReforma({ reforma, categoria, instalacao, aoExport
         {cartoes.map((c) => (
           <div key={c.rotulo} className={`flex-1 min-w-28 pl-4 border-l-4 ${c.borda} py-1`}>
             <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider block">{c.rotulo}</span>
-            <span className="text-xl font-bold text-black">{formatBRL(c.valor)}</span>
+            <span className="text-xl font-bold text-black">{formatTributo(c.valor)}</span>
           </div>
         ))}
         <div className="flex-1 min-w-32 pl-4 border-l-4 border-emerald-600 py-1 bg-emerald-50/50">
@@ -115,8 +115,8 @@ export default function FaturaReforma({ reforma, categoria, instalacao, aoExport
                   <td className="p-2 text-right font-mono">{formatNum(l.quantidade, 4)}</td>
                   <td className="p-2 text-right font-mono">{formatNum(l.preco_unit, 8)}</td>
                   <td className="p-2 text-right font-bold font-mono">{formatBRL(l.valor_total)}</td>
-                  <td className="p-2 text-right font-mono">{formatBRL(l.valor_ibs_municipal)}</td>
-                  <td className="p-2 text-right font-mono">{formatBRL(l.valor_ibs_estadual)}</td>
+                  <td className="p-2 text-right font-mono">{formatTributo(l.valor_ibs_municipal)}</td>
+                  <td className="p-2 text-right font-mono">{formatTributo(l.valor_ibs_estadual)}</td>
                   <td className="p-2 text-right font-mono">{formatBRL(l.valor_cbs)}</td>
                   <td className="p-2 text-right font-mono">{formatBRL(l.base_icms)}</td>
                   <td className="p-2 text-right font-mono">{formatBRL(l.valor_icms)}</td>
@@ -128,8 +128,8 @@ export default function FaturaReforma({ reforma, categoria, instalacao, aoExport
                   <td className="p-2 font-semibold text-purple-900">{it.nome}</td>
                   <td colSpan={3}></td>
                   <td className="p-2 text-right font-bold font-mono">{formatBRL(it.valor_total)}</td>
-                  <td className="p-2 text-right font-mono">{formatBRL(it.valor_ibs_municipal)}</td>
-                  <td className="p-2 text-right font-mono">{formatBRL(it.valor_ibs_estadual)}</td>
+                  <td className="p-2 text-right font-mono">{formatTributo(it.valor_ibs_municipal)}</td>
+                  <td className="p-2 text-right font-mono">{formatTributo(it.valor_ibs_estadual)}</td>
                   <td className="p-2 text-right font-mono">{formatBRL(it.valor_cbs)}</td>
                   <td></td>
                   <td className="p-2 text-right font-mono">{formatBRL(0)}</td>
@@ -141,8 +141,8 @@ export default function FaturaReforma({ reforma, categoria, instalacao, aoExport
               <tr className="bg-slate-100 font-bold border-t-2 border-slate-400 text-slate-800">
                 <td colSpan={4} className="p-2 text-left uppercase">Total</td>
                 <td className="p-2 text-right font-mono">{formatBRL(resumo.total_fatura)}</td>
-                <td className="p-2 text-right font-mono">{formatBRL(resumo.valor_ibs_municipal)}</td>
-                <td className="p-2 text-right font-mono">{formatBRL(resumo.valor_ibs_estadual)}</td>
+                <td className="p-2 text-right font-mono">{formatTributo(resumo.valor_ibs_municipal)}</td>
+                <td className="p-2 text-right font-mono">{formatTributo(resumo.valor_ibs_estadual)}</td>
                 <td className="p-2 text-right font-mono">{formatBRL(resumo.valor_cbs)}</td>
                 <td className="p-2 text-right font-mono">{formatBRL(resumo.total_base_icms)}</td>
                 <td className="p-2 text-right font-mono">{formatBRL(resumo.total_icms)}</td>
@@ -169,7 +169,7 @@ export default function FaturaReforma({ reforma, categoria, instalacao, aoExport
                 <td className="font-semibold text-blue-800">{t.nome}</td>
                 <td className="currency">{formatBRL(t.base)}</td>
                 <td className="currency">{t.aliquota}</td>
-                <td className="currency font-semibold">{formatBRL(t.valor)}</td>
+                <td className="currency font-semibold">{formatTributo(t.valor)}</td>
               </tr>
             ))}
           </tbody>

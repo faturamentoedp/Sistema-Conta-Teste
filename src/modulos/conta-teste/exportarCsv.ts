@@ -1,4 +1,4 @@
-import { formatBRL, formatNum } from './formatadores';
+import { formatBRL, formatNum, formatTributo } from './formatadores';
 import type { FormularioContaTeste, LinhaDetalhe, ReformaCalculada, ResultadoCalculo } from './tipos';
 
 /**
@@ -114,20 +114,20 @@ export function exportarCSVReforma({ reforma, form, descontoBT }: { reforma: Ref
 
   csv += "Descrição;Unidade;Quantidade;Preço Unit (R$) com tributos;Valor Total R$;IBS Municipal;IBS Estadual;CBS;Base Calc ICMS (R$);ICMS (R$);Tarifa Unit. (R$)\n";
   linhas.forEach((l) => {
-    csv += `"${l.nome}";"kWh";"${formatNum(l.quantidade, 4)}";"${formatNum(l.preco_unit, 8)}";"${formatBRL(l.valor_total)}";"${formatBRL(l.valor_ibs_municipal)}";"${formatBRL(l.valor_ibs_estadual)}";"${formatBRL(l.valor_cbs)}";"${formatBRL(l.base_icms)}";"${formatBRL(l.valor_icms)}";"${formatNum(l.tarifa_base, 8)}"\n`;
+    csv += `"${l.nome}";"kWh";"${formatNum(l.quantidade, 4)}";"${formatNum(l.preco_unit, 8)}";"${formatBRL(l.valor_total)}";"${formatTributo(l.valor_ibs_municipal)}";"${formatTributo(l.valor_ibs_estadual)}";"${formatBRL(l.valor_cbs)}";"${formatBRL(l.base_icms)}";"${formatBRL(l.valor_icms)}";"${formatNum(l.tarifa_base, 8)}"\n`;
   });
   itens.forEach((i) => {
-    csv += `"${i.nome}";"";"";"";"${formatBRL(i.valor_total)}";"${formatBRL(i.valor_ibs_municipal)}";"${formatBRL(i.valor_ibs_estadual)}";"${formatBRL(i.valor_cbs)}";"";"";""\n`;
+    csv += `"${i.nome}";"";"";"";"${formatBRL(i.valor_total)}";"${formatTributo(i.valor_ibs_municipal)}";"${formatTributo(i.valor_ibs_estadual)}";"${formatBRL(i.valor_cbs)}";"";"";""\n`;
   });
   const semKwh = [...ajustes, ...(resumo.valor_cip > 0 ? [{ nome: 'Contribuição de Ilum. Pública - Lei Municipal', valor: resumo.valor_cip }] : [])];
   semKwh.forEach((a) => {
     csv += `"${a.nome}";"";"";"";"${formatBRL(a.valor)}";"";"";"";"";"";""\n`;
   });
-  csv += `"TOTAL";"";"";"";"${formatBRL(resumo.total_fatura)}";"${formatBRL(resumo.valor_ibs_municipal)}";"${formatBRL(resumo.valor_ibs_estadual)}";"${formatBRL(resumo.valor_cbs)}";"${formatBRL(resumo.total_base_icms)}";"${formatBRL(resumo.total_icms)}";""\n\n`;
+  csv += `"TOTAL";"";"";"";"${formatBRL(resumo.total_fatura)}";"${formatTributo(resumo.valor_ibs_municipal)}";"${formatTributo(resumo.valor_ibs_estadual)}";"${formatBRL(resumo.valor_cbs)}";"${formatBRL(resumo.total_base_icms)}";"${formatBRL(resumo.total_icms)}";""\n\n`;
 
   csv += "Tributos;Base de Calc. (R$);Alíquota (%);Valor (R$)\n";
   linhasDeTributosReforma(reforma).forEach((t) => {
-    csv += `${t.nome};${formatBRL(t.base)};${t.aliquota};${formatBRL(t.valor)}\n`;
+    csv += `${t.nome};${formatBRL(t.base)};${t.aliquota};${formatTributo(t.valor)}\n`;
   });
   if (resumo.valor_fio_b !== null) csv += `\nFio B (Informativo);${formatBRL(resumo.valor_fio_b)}\n`;
   if (resumo.valor_escassez) csv += `Escassez Hídrica (Informativo);${formatBRL(resumo.valor_escassez)}\n`;

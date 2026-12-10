@@ -85,6 +85,12 @@ const CATEGORIAS_SIMULAVEIS = [
 
 const r2 = (v) => Math.round((v + Number.EPSILON) * 100) / 100;
 
+/**
+ * IBS é 0,05%: em valores pequenos dá menos de meio centavo e sumiria como
+ * R$ 0,00. Nesse caso fica com 4 casas, só para exibir; os totais não mudam.
+ */
+const rIBS = (v) => (v !== 0 && Math.abs(v) < 0.005 ? Math.round(v * 10000) / 10000 : r2(v));
+
 /** Situações em que falta regra: melhor não dar número do que dar um errado. */
 function motivos_sem_simulacao(categoria, atual) {
     const motivos = [];
@@ -153,8 +159,8 @@ export function calcular_reforma(params, dbRows, atual = calcular_fatura(params,
                 preco_unit: l.quantidade > 0 ? valor_total / l.quantidade : 0,
                 valor_total,
                 // Colunas separadas na fatura; o total da linha usa a soma, como a planilha.
-                valor_ibs_municipal: r2(liquido * ibs_municipal),
-                valor_ibs_estadual: r2(liquido * ibs_estadual),
+                valor_ibs_municipal: rIBS(liquido * ibs_municipal),
+                valor_ibs_estadual: rIBS(liquido * ibs_estadual),
                 valor_cbs: r2(liquido * cbs),
                 base_icms: icms > 0 ? r2(base_icms * fator_base) : 0,
                 aliquota_icms: r2(icms_exibida * 100),
@@ -179,8 +185,8 @@ export function calcular_reforma(params, dbRows, atual = calcular_fatura(params,
                 nome: i.nome,
                 valor_base,
                 valor_total: ITENS_TRIBUTAVEIS_SOMAM_TRIBUTOS ? r2(valor_base + tributos) : valor_base,
-                valor_ibs_municipal: r2(i.valor * ibs_municipal),
-                valor_ibs_estadual: r2(i.valor * ibs_estadual),
+                valor_ibs_municipal: rIBS(i.valor * ibs_municipal),
+                valor_ibs_estadual: rIBS(i.valor * ibs_estadual),
                 valor_cbs: r2(i.valor * cbs)
             };
         });
@@ -191,8 +197,8 @@ export function calcular_reforma(params, dbRows, atual = calcular_fatura(params,
     const base_cbs_ibs = r2(base_liquida + base_itens);
     const valor_cbs = r2(base_cbs_ibs * cbs);
     const valor_ibs = r2(base_cbs_ibs * ibs);
-    const valor_ibs_estadual = r2(base_cbs_ibs * ibs_estadual);
-    const valor_ibs_municipal = r2(base_cbs_ibs * ibs_municipal);
+    const valor_ibs_estadual = rIBS(base_cbs_ibs * ibs_estadual);
+    const valor_ibs_municipal = rIBS(base_cbs_ibs * ibs_municipal);
 
     const cip = atual.resumo.valor_cip;
     // Linhas sem kWh que NÃO são tributáveis (bônus, créditos, serviços etc.).

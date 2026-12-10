@@ -82,6 +82,15 @@ console.log('--- Itens tributáveis (os cinco em roxo da planilha: 33,20 / 12,80
     conferir('ICMS não muda com os itens', r.total_icms, 28.03);
 }
 
+console.log('--- Item pequeno: o IBS fica abaixo de meio centavo e precisa aparecer');
+{
+    const { reforma } = simular({ itens_tributaveis: [{ chave: 'juros', valor: 3.5 }] });
+    const [juros] = reforma.itens;
+    conferir('Juros de 3,50: IBS Municipal / Estadual com 4 casas', `${juros.valor_ibs_municipal} / ${juros.valor_ibs_estadual}`, '0.0018 / 0.0018');
+    conferir('Juros de 3,50: CBS', juros.valor_cbs, 0.39);
+    conferir('Juros de 3,50: total do item não muda', juros.valor_total, 3.9);
+}
+
 console.log('--- Rural (4%) e Irrigante: ICMS reduzido aparece como 12% sobre 1/3 da base');
 for (const categoria of ['B2RURAL', 'B2RUIRRG']) {
     const { atual, reforma } = simular({ categoria, consumo_kwh: 400, ...(categoria === 'B2RUIRRG' ? { consumo_reservado: 100 } : {}) });
